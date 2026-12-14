@@ -1,4 +1,4 @@
-import { nameFromToken, getHints, setHint, drawnAt, whoDid, send, body } from '../lib/core.js';
+import { nameFromToken, getHints, setHint, drawnAt, whoDid, markSeen, send, body } from '../lib/core.js';
 
 // Link pessoal: ver a própria dica, salvar dica e (após o sorteio) ver quem tirou.
 export default async function handler(req, res) {
@@ -18,6 +18,7 @@ export default async function handler(req, res) {
     const out = { nome, minhaDica: dicas[nome] || '', sorteado: !!at };
     if (at) {
       const tirou = await whoDid(nome);
+      await markSeen(nome);
       out.tirou = tirou;
       out.dicaDeQuemTirei = dicas[tirou] || '';
     }
