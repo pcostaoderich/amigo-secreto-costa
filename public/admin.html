@@ -31,6 +31,13 @@
       </section>
 
       <section class="card">
+        <h2>Ver quem alguém tirou</h2>
+        <p class="mute">Só para casos de ajuda (ex.: comprar o presente por alguém). Cuidado para não ver o seu.</p>
+        <div style="display:flex;gap:8px"><select id="verNome" style="border-color:var(--line)"></select><button class="ghost" type="button" id="verBtn">Ver</button></div>
+        <p id="verOut" style="font-weight:700;margin:10px 0 0"></p>
+      </section>
+
+      <section class="card">
         <h2>Convite</h2>
         <p class="mute">Um link só para o grupo da família. Cada um entra, escolhe o nome e cria um PIN.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" type="button" id="invCopy">Copiar convite</button><a class="wa" id="invWa" target="_blank" rel="noopener">Mandar no WhatsApp</a></div>
@@ -70,6 +77,7 @@ function render() {
     ? `Sorteio feito em ${new Date(data.sorteadoEm).toLocaleString('pt-BR')}.`
     : 'O sorteio ainda não foi feito.';
   $('drawBtn').textContent = data.sorteadoEm ? 'Refazer sorteio' : 'Sortear agora';
+  if (!$('verNome').options.length) $('verNome').innerHTML = data.links.map(l => `<option>${esc(l.nome)}</option>`).join('');
   const pins = new Set(data.comPin || []);
   $('links').innerHTML = data.links.map((l, i) => pins.has(l.nome)
     ? `<div class="lk"><strong>${esc(l.nome)}</strong><span class="ok">Já entrou</span><button class="ghost" type="button" data-z="${i}">Zerar PIN</button></div>`
@@ -103,6 +111,12 @@ $('drawBtn').addEventListener('click', async e => {
   try { data = await api('sortear', { refazer: armed }); $('drawMsg').textContent = 'Sorteio feito! Quem entrar agora já vê o envelope.'; }
   catch (err) { $('drawMsg').textContent = err.message; }
   armed = false; e.target.disabled = false; render();
+});
+
+$('verBtn').addEventListener('click', async () => {
+  const n = $('verNome').value;
+  try { const j = await api('ver', { nomes: [n] }); $('verOut').textContent = j.tirou[n] ? `${n} tirou ${j.tirou[n]}.` : 'O sorteio ainda não foi feito.'; }
+  catch (err) { $('verOut').textContent = err.message; }
 });
 
 const invite = () => `🎁 Amigo secreto da família Costa!\nEntra aqui, escolhe seu nome e cria um PIN de 4 números: ${location.origin}\nDeixa sua dica de presente e, depois do sorteio, volta lá para ver quem você tirou.`;

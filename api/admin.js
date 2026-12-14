@@ -1,12 +1,20 @@
-import { isAdmin, ensureTokens, getHints, setHint, drawnAt, draw, pinsSet, resetPin, send, body } from '../lib/core.js';
+import { isAdmin, ensureTokens, getHints, setHint, drawnAt, draw, pinsSet, resetPin, whoDid, P, send, body } from '../lib/core.js';
 
 // Painel do organizador. Protegido pela variável de ambiente ADMIN_KEY.
 // Não mostra os pares, para o organizador poder participar.
 export default async function handler(req, res) {
   try {
-    if (req.method !== 'POST') return send(res, 405, { erro: 'Use POST' });
-    const b = body(req);
+    const b = req.method === 'GET' ? req.query : body(req);
     if (!isAdmin(b.key)) return send(res, 401, { erro: 'Senha de organizador incorreta.' });
+
+    // Ver quem alguém tirou (só organizador). GET ?key=...&ver=Nome1,Nome2 ou POST {acao:'ver', nomes:[...]}
+    if (b.ver || b.acao === 'ver') {
+      const nomes = (Array.isArray(b.nomes) ? b.nomes : String(b.ver || '').split(',')).map(s => s.trim()).filter(n => P.includes(n));
+      const out = {};
+      for (const n of nomes) out[n] = await whoDid(n);
+      return send(res, 200, { tirou: out });
+    }
+    if (req.method !== 'POST') return send(res, 405, { erro: 'Use POST' });
 
     if (b.acao === 'sortear') {
       if ((await drawnAt()) && !b.refazer) return send(res, 409, { erro: 'O sorteio já foi feito.' });
