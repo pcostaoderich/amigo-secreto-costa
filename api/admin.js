@@ -1,4 +1,4 @@
-import { isAdmin, ensureTokens, getHints, setHint, drawnAt, draw, send, body } from '../lib/core.js';
+import { isAdmin, ensureTokens, getHints, setHint, drawnAt, draw, pinsSet, resetPin, send, body } from '../lib/core.js';
 
 // Painel do organizador. Protegido pela variável de ambiente ADMIN_KEY.
 // Não mostra os pares, para o organizador poder participar.
@@ -13,12 +13,14 @@ export default async function handler(req, res) {
       await draw();
     } else if (b.acao === 'dica') {
       await setHint(b.nome, b.dica);
+    } else if (b.acao === 'zerarpin') {
+      await resetPin(b.nome);
     } else if (b.acao !== 'status') {
       return send(res, 400, { erro: 'Ação desconhecida' });
     }
 
-    const [links, dicas, at] = await Promise.all([ensureTokens(), getHints(), drawnAt()]);
-    send(res, 200, { links, dicas, sorteadoEm: at });
+    const [links, dicas, at, pins] = await Promise.all([ensureTokens(), getHints(), drawnAt(), pinsSet()]);
+    send(res, 200, { links, dicas, sorteadoEm: at, comPin: Object.keys(pins) });
   } catch (e) {
     send(res, 500, { erro: e.message });
   }

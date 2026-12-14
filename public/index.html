@@ -19,13 +19,25 @@
   <div class="wrap">
     <div>
       <h1 id="title">Amigo secreto da família Costa</h1>
-      <p id="sub">Deixe sua dica de presente, espie a dica dos outros e, depois do sorteio, descubra quem você tirou pelo seu link.</p>
+      <p id="sub">Entre com seu nome, deixe sua dica de presente, espie a dica dos outros e, depois do sorteio, descubra quem você tirou.</p>
       <div class="chips" id="chips"></div>
     </div>
 
-    <!-- Painel pessoal (aparece com ?t=token) -->
+    <!-- Entrar: nome + PIN -->
+    <form class="me hide" id="login">
+      <h2>Entrar</h2>
+      <div style="text-align:start;display:grid;gap:12px;margin-top:14px">
+        <div><label for="lName">Quem é você?</label><select id="lName"><option value="">Escolha seu nome…</option></select></div>
+        <div><label for="lPin">PIN</label><input id="lPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="4 números"></div>
+        <button class="pri" type="submit" id="lBtn">Entrar</button>
+        <p class="mute" id="lMsg" role="status" style="margin:0">Primeira vez? Invente um PIN de 4 números e guarde. Nas próximas vezes, use o mesmo.</p>
+      </div>
+    </form>
+
+    <!-- Painel pessoal -->
     <section class="me hide" id="me" aria-live="polite">
       <h2 id="hello"></h2>
+      <p class="tip hide" id="newPin" style="margin-top:10px"></p>
       <div id="drawn" class="hide">
         <button class="env" id="env" type="button" aria-label="Abrir envelope">
           <span class="b"></span><span class="n" id="who"></span><span class="f"></span><span class="s"></span>
@@ -33,11 +45,12 @@
         <p id="tap" style="margin:0;font-weight:600">Toque no envelope para ver quem você tirou</p>
         <p class="tip hide" id="whoTip"></p>
       </div>
-      <p id="wait" class="hide" style="margin:10px 0 0">O sorteio ainda não aconteceu. Quando sair, é só voltar neste mesmo link.</p>
+      <p id="wait" class="hide" style="margin:10px 0 0">O sorteio ainda não aconteceu. Quando sair, é só entrar de novo com seu nome e PIN.</p>
       <form class="mine" id="mineForm">
         <label for="mine">Sua dica de presente</label>
         <textarea id="mine" maxlength="300" placeholder="Ex.: livro de suspense, perfume amadeirado, camiseta M"></textarea>
         <div class="act"><button class="pri" type="submit" id="saveBtn">Salvar dica</button><span class="ok" id="saved" role="status"></span></div>
+        <button class="ghost" type="button" id="logout" style="margin-top:16px;color:#7d1426">Não é você? Sair</button>
       </form>
     </section>
 
@@ -59,9 +72,9 @@
     <ul class="wall" id="wall"></ul>
 
     <div class="how">
-      <div><strong>1. Receba seu link</strong><br><span class="mute">Quem organiza manda pelo WhatsApp um link só seu.</span></div>
+      <div><strong>1. Entre com seu nome</strong><br><span class="mute">No primeiro acesso, crie um PIN de 4 números. Ele protege o seu sorteio.</span></div>
       <div><strong>2. Deixe sua dica</strong><br><span class="mute">Escreva o que gostaria de ganhar. Ela aparece aqui no mural na hora.</span></div>
-      <div><strong>3. Abra o envelope</strong><br><span class="mute">Depois do sorteio, o mesmo link mostra quem você tirou e a dica da pessoa.</span></div>
+      <div><strong>3. Abra o envelope</strong><br><span class="mute">Depois do sorteio, entre de novo para ver quem você tirou e a dica da pessoa.</span></div>
     </div>
   </div>
 </main>
@@ -79,7 +92,12 @@ try {
   else token = localStorage.getItem('as-token');
 } catch (e) {}
 
-let myName = null;
+let myName = null, people = [];
+const setToken = t => { token = t; try { t ? localStorage.setItem('as-token', t) : localStorage.removeItem('as-token'); } catch (e) {} };
+function showLogin() {
+  $('art').classList.add('hide'); $('me').classList.add('hide'); $('login').classList.remove('hide');
+  $('lName').innerHTML = '<option value="">Escolha seu nome…</option>' + people.map(p => `<option>${esc(p)}</option>`).join('');
+}
 
 async function loadPublic() {
   try {
@@ -87,6 +105,8 @@ async function loadPublic() {
     const j = await r.json();
     if (!r.ok) throw new Error(j.erro);
     const ev = j.evento;
+    people = ev.participantes;
+    if (!myName && $('lName').options.length < 2) showLogin();
     $('title').textContent = ev.nome;
     document.title = ev.nome;
     const chips = [];
@@ -110,9 +130,9 @@ async function loadMe() {
   try {
     const r = await fetch('/api/me?t=' + encodeURIComponent(token));
     const j = await r.json();
-    if (!r.ok) { try { localStorage.removeItem('as-token'); } catch (e) {} return; }
+    if (!r.ok) { setToken(null); return; }
     myName = j.nome;
-    $('art').classList.add('hide');
+    $('art').classList.add('hide'); $('login').classList.add('hide');
     $('me').classList.remove('hide');
     $('hello').textContent = `Olá, ${j.nome}!`;
     $('mine').value = j.minhaDica;
@@ -125,6 +145,31 @@ async function loadMe() {
     }
   } catch (e) {}
 }
+
+$('login').addEventListener('submit', async e => {
+  e.preventDefault();
+  const nome = $('lName').value, pin = $('lPin').value.trim();
+  if (!nome) { $('lMsg').textContent = 'Escolha seu nome na lista.'; return; }
+  $('lBtn').disabled = true;
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, pin }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erro);
+    setToken(j.token); $('lPin').value = '';
+    await loadMe();
+    if (j.novo) { $('newPin').textContent = `PIN criado! Guarde o ${pin}: é com ele que você entra de novo.`; $('newPin').classList.remove('hide'); }
+    loadPublic();
+  } catch (err) { $('lMsg').textContent = err.message || 'Não deu para entrar. Tente de novo.'; }
+  $('lBtn').disabled = false;
+});
+
+$('logout').addEventListener('click', () => {
+  setToken(null); myName = null;
+  $('newPin').classList.add('hide'); $('drawn').classList.add('hide'); $('wait').classList.add('hide');
+  $('env').classList.remove('open'); $('whoTip').classList.add('hide');
+  $('tap').textContent = 'Toque no envelope para ver quem você tirou';
+  showLogin(); loadPublic();
+});
 
 $('env').addEventListener('click', () => {
   $('env').classList.add('open');

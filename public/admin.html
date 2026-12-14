@@ -11,7 +11,7 @@
 </head>
 <body>
 <header class="hero" style="padding:28px 0 32px">
-  <div class="wrap"><div><h1>Painel do organizador</h1><p>Envie os links, faça o sorteio e ajuste dicas. Os pares não aparecem aqui, então você também participa sem saber quem tirou quem.</p></div></div>
+  <div class="wrap"><div><h1>Painel do organizador</h1><p>Convide a família, faça o sorteio e ajuste dicas. Os pares não aparecem aqui, então você também participa sem saber quem tirou quem.</p></div></div>
 </header>
 
 <main style="padding-top:24px">
@@ -31,8 +31,14 @@
       </section>
 
       <section class="card">
-        <h2>Links de cada pessoa</h2>
-        <p class="mute">Pode mandar antes do sorteio: a pessoa já deixa a dica e, depois, o mesmo link mostra quem ela tirou.</p>
+        <h2>Convite</h2>
+        <p class="mute">Um link só para o grupo da família. Cada um entra, escolhe o nome e cria um PIN.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" type="button" id="invCopy">Copiar convite</button><a class="wa" id="invWa" target="_blank" rel="noopener">Mandar no WhatsApp</a></div>
+      </section>
+
+      <section class="card">
+        <h2>Quem já entrou</h2>
+        <p class="mute" id="pinCount">Se alguém esquecer o PIN, ou se outra pessoa entrou no nome errado, toque em "Zerar PIN". A pessoa cria um novo no próximo acesso.</p>
         <div class="list" id="links"></div>
       </section>
 
@@ -60,16 +66,15 @@ async function api(acao, extra = {}) {
 }
 
 function render() {
-  const base = location.origin + '/?t=';
   $('drawState').textContent = data.sorteadoEm
     ? `Sorteio feito em ${new Date(data.sorteadoEm).toLocaleString('pt-BR')}.`
     : 'O sorteio ainda não foi feito.';
   $('drawBtn').textContent = data.sorteadoEm ? 'Refazer sorteio' : 'Sortear agora';
-  $('links').innerHTML = data.links.map((l, i) => {
-    const url = base + l.token;
-    const msg = `Oi, ${l.nome}! Esse é o seu link do amigo secreto da família Costa 🎁\n${url}\nLá você deixa sua dica de presente e, depois do sorteio, descobre quem tirou. Não passe para ninguém!`;
-    return `<div class="lk"><strong>${esc(l.nome)}</strong><button class="pri" type="button" data-c="${i}">Copiar link</button><a class="wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a></div>`;
-  }).join('');
+  const pins = new Set(data.comPin || []);
+  $('links').innerHTML = data.links.map((l, i) => pins.has(l.nome)
+    ? `<div class="lk"><strong>${esc(l.nome)}</strong><span class="ok">Já entrou</span><button class="ghost" type="button" data-z="${i}">Zerar PIN</button></div>`
+    : `<div class="lk"><strong>${esc(l.nome)}</strong><span class="mute">Ainda não entrou</span><span></span></div>`).join('');
+  $('invWa').href = 'https://wa.me/?text=' + encodeURIComponent(invite());
   $('hints').innerHTML = data.links.map((l, i) =>
     `<div class="hr"><b>${esc(l.nome)}</b><input data-h="${i}" maxlength="300" value="${esc(data.dicas[l.nome])}" aria-label="Dica de ${esc(l.nome)}"><button class="ghost" type="button" data-s="${i}">Salvar</button></div>`).join('');
 }
@@ -95,17 +100,24 @@ $('drawBtn').addEventListener('click', async e => {
     setTimeout(() => { armed = false; render(); }, 4000); return;
   }
   e.target.disabled = true; $('drawMsg').textContent = '';
-  try { data = await api('sortear', { refazer: armed }); $('drawMsg').textContent = 'Sorteio feito! Cada link agora mostra o envelope.'; }
+  try { data = await api('sortear', { refazer: armed }); $('drawMsg').textContent = 'Sorteio feito! Quem entrar agora já vê o envelope.'; }
   catch (err) { $('drawMsg').textContent = err.message; }
   armed = false; e.target.disabled = false; render();
 });
 
-$('links').addEventListener('click', async e => {
-  const i = e.target.dataset.c; if (i == null) return;
-  const url = location.origin + '/?t=' + data.links[+i].token;
-  try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiado!'; }
+const invite = () => `🎁 Amigo secreto da família Costa!\nEntra aqui, escolhe seu nome e cria um PIN de 4 números: ${location.origin}\nDeixa sua dica de presente e, depois do sorteio, volta lá para ver quem você tirou.`;
+$('invCopy').addEventListener('click', async e => {
+  try { await navigator.clipboard.writeText(invite()); e.target.textContent = 'Copiado!'; }
   catch (err) { e.target.textContent = 'Não copiou'; }
-  setTimeout(() => e.target.textContent = 'Copiar link', 1600);
+  setTimeout(() => e.target.textContent = 'Copiar convite', 1600);
+});
+
+$('links').addEventListener('click', async e => {
+  const i = e.target.dataset.z; if (i == null) return;
+  if (e.target.dataset.armed !== '1') { e.target.dataset.armed = '1'; e.target.textContent = 'Confirmar?'; return; }
+  e.target.disabled = true;
+  try { data = await api('zerarpin', { nome: data.links[+i].nome }); render(); }
+  catch (err) { e.target.textContent = 'Erro'; }
 });
 
 $('hints').addEventListener('click', async e => {

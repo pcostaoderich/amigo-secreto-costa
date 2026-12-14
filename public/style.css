@@ -67,3 +67,7 @@ footer{text-align:center;padding:24px 16px 40px;color:var(--mute);font-size:14px
 @media(max-width:480px){.lk{grid-template-columns:1fr 1fr}.lk strong{grid-column:1/-1}.hr{grid-template-columns:1fr auto}.hr b{grid-column:1/-1}}
 .err{color:var(--accent);font-weight:700}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+select{width:100%;min-height:44px;border:1.5px solid #e6cfc6;border-radius:12px;padding:8px 12px;background:#fff;color:#2a1418;font:inherit;font-size:16px}
+.hero .me label{color:#2a1418}
+.hero .me input{background:#fff;color:#2a1418;border-color:#e6cfc6}
+.hero .me .mute{color:#6d5a5e}
