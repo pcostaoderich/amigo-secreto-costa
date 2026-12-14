@@ -1,0 +1,6 @@
+{
+  "name": "amigo-secreto-costa",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" }
+}

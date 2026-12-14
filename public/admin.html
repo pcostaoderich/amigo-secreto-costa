@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Organizador · Amigo secreto</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="hero" style="padding:28px 0 32px">
+  <div class="wrap"><div><h1>Painel do organizador</h1><p>Envie os links, faça o sorteio e ajuste dicas. Os pares não aparecem aqui, então você também participa sem saber quem tirou quem.</p></div></div>
+</header>
+
+<main style="padding-top:24px">
+  <div class="wrap" style="display:grid;gap:20px">
+    <form class="card" id="login">
+      <label for="key">Senha de organizador (a ADMIN_KEY da Vercel)</label>
+      <div style="display:flex;gap:8px"><input id="key" type="password" autocomplete="current-password"><button class="pri" type="submit">Entrar</button></div>
+      <p class="err" id="loginErr" role="status"></p>
+    </form>
+
+    <div id="panel" class="hide" style="display:grid;gap:20px">
+      <section class="card">
+        <h2>Sorteio</h2>
+        <p id="drawState" class="mute"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gold" id="drawBtn" type="button">Sortear agora</button></div>
+        <p class="err" id="drawMsg" role="status"></p>
+      </section>
+
+      <section class="card">
+        <h2>Links de cada pessoa</h2>
+        <p class="mute">Pode mandar antes do sorteio: a pessoa já deixa a dica e, depois, o mesmo link mostra quem ela tirou.</p>
+        <div class="list" id="links"></div>
+      </section>
+
+      <section class="card">
+        <h2>Dicas</h2>
+        <p class="mute">Recebeu uma dica por mensagem? Anote aqui. Aparece na hora para todo mundo.</p>
+        <div class="list" id="hints"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let key = ''; try { key = localStorage.getItem('as-admin') || ''; } catch (e) {}
+let data = null;
+
+async function api(acao, extra = {}) {
+  const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, acao, ...extra }) });
+  const j = await r.json();
+  if (!r.ok) { const e = new Error(j.erro); e.status = r.status; throw e; }
+  return j;
+}
+
+function render() {
+  const base = location.origin + '/?t=';
+  $('drawState').textContent = data.sorteadoEm
+    ? `Sorteio feito em ${new Date(data.sorteadoEm).toLocaleString('pt-BR')}.`
+    : 'O sorteio ainda não foi feito.';
+  $('drawBtn').textContent = data.sorteadoEm ? 'Refazer sorteio' : 'Sortear agora';
+  $('links').innerHTML = data.links.map((l, i) => {
+    const url = base + l.token;
+    const msg = `Oi, ${l.nome}! Esse é o seu link do amigo secreto da família Costa 🎁\n${url}\nLá você deixa sua dica de presente e, depois do sorteio, descobre quem tirou. Não passe para ninguém!`;
+    return `<div class="lk"><strong>${esc(l.nome)}</strong><button class="pri" type="button" data-c="${i}">Copiar link</button><a class="wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a></div>`;
+  }).join('');
+  $('hints').innerHTML = data.links.map((l, i) =>
+    `<div class="hr"><b>${esc(l.nome)}</b><input data-h="${i}" maxlength="300" value="${esc(data.dicas[l.nome])}" aria-label="Dica de ${esc(l.nome)}"><button class="ghost" type="button" data-s="${i}">Salvar</button></div>`).join('');
+}
+
+async function enter() {
+  try {
+    data = await api('status');
+    try { localStorage.setItem('as-admin', key); } catch (e) {}
+    $('login').classList.add('hide');
+    $('panel').classList.remove('hide');
+    render();
+  } catch (e) {
+    $('loginErr').textContent = e.message || 'Não consegui entrar.';
+  }
+}
+
+$('login').addEventListener('submit', e => { e.preventDefault(); key = $('key').value.trim(); enter(); });
+
+let armed = false;
+$('drawBtn').addEventListener('click', async e => {
+  if (data.sorteadoEm && !armed) {
+    armed = true; e.target.textContent = 'Toque de novo: os pares antigos deixam de valer';
+    setTimeout(() => { armed = false; render(); }, 4000); return;
+  }
+  e.target.disabled = true; $('drawMsg').textContent = '';
+  try { data = await api('sortear', { refazer: armed }); $('drawMsg').textContent = 'Sorteio feito! Cada link agora mostra o envelope.'; }
+  catch (err) { $('drawMsg').textContent = err.message; }
+  armed = false; e.target.disabled = false; render();
+});
+
+$('links').addEventListener('click', async e => {
+  const i = e.target.dataset.c; if (i == null) return;
+  const url = location.origin + '/?t=' + data.links[+i].token;
+  try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiado!'; }
+  catch (err) { e.target.textContent = 'Não copiou'; }
+  setTimeout(() => e.target.textContent = 'Copiar link', 1600);
+});
+
+$('hints').addEventListener('click', async e => {
+  const i = e.target.dataset.s; if (i == null) return;
+  const nome = data.links[+i].nome, dica = document.querySelector(`[data-h="${i}"]`).value;
+  e.target.disabled = true;
+  try { data = await api('dica', { nome, dica }); render(); }
+  catch (err) { e.target.textContent = 'Erro'; e.target.disabled = false; }
+});
+
+if (key) enter();
+}
+</script>
+</body>
+</html>

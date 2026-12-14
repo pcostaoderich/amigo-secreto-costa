@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amigo secreto da família Costa</title>
+<meta name="description" content="Portal do amigo secreto da família Costa: horários, mural de dicas de presente e o seu sorteio.">
+<meta property="og:title" content="Amigo secreto da família Costa">
+<meta property="og:description" content="Deixe sua dica de presente e descubra quem você tirou.">
+<meta name="theme-color" content="#9e1b32">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <h1 id="title">Amigo secreto da família Costa</h1>
+      <p id="sub">Deixe sua dica de presente, espie a dica dos outros e, depois do sorteio, descubra quem você tirou pelo seu link.</p>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <!-- Painel pessoal (aparece com ?t=token) -->
+    <section class="me hide" id="me" aria-live="polite">
+      <h2 id="hello"></h2>
+      <div id="drawn" class="hide">
+        <button class="env" id="env" type="button" aria-label="Abrir envelope">
+          <span class="b"></span><span class="n" id="who"></span><span class="f"></span><span class="s"></span>
+        </button>
+        <p id="tap" style="margin:0;font-weight:600">Toque no envelope para ver quem você tirou</p>
+        <p class="tip hide" id="whoTip"></p>
+      </div>
+      <p id="wait" class="hide" style="margin:10px 0 0">O sorteio ainda não aconteceu. Quando sair, é só voltar neste mesmo link.</p>
+      <form class="mine" id="mineForm">
+        <label for="mine">Sua dica de presente</label>
+        <textarea id="mine" maxlength="300" placeholder="Ex.: livro de suspense, perfume amadeirado, camiseta M"></textarea>
+        <div class="act"><button class="pri" type="submit" id="saveBtn">Salvar dica</button><span class="ok" id="saved" role="status"></span></div>
+      </form>
+    </section>
+
+    <svg class="art" id="art" viewBox="0 0 200 170" aria-hidden="true">
+      <rect x="30" y="70" width="140" height="95" rx="8" fill="#fff7ef"/>
+      <rect x="22" y="52" width="156" height="30" rx="6" fill="#ffe3dc"/>
+      <rect x="90" y="52" width="20" height="113" fill="#f2c14e"/>
+      <path d="M100 52c-14-30-48-34-46-14 2 14 30 16 46 14zM100 52c14-30 48-34 46-14-2 14-30 16-46 14z" fill="none" stroke="#f2c14e" stroke-width="9" stroke-linejoin="round"/>
+      <circle cx="100" cy="50" r="9" fill="#f2c14e"/>
+      <g fill="#ffe3dc" opacity=".55"><circle cx="15" cy="20" r="3"/><circle cx="185" cy="30" r="2.5"/><circle cx="170" cy="8" r="2"/><circle cx="40" cy="6" r="2"/></g>
+    </svg>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <h2>Mural de dicas</h2>
+    <p class="mute" id="wallSub">Carregando…</p>
+    <ul class="wall" id="wall"></ul>
+
+    <div class="how">
+      <div><strong>1. Receba seu link</strong><br><span class="mute">Quem organiza manda pelo WhatsApp um link só seu.</span></div>
+      <div><strong>2. Deixe sua dica</strong><br><span class="mute">Escreva o que gostaria de ganhar. Ela aparece aqui no mural na hora.</span></div>
+      <div><strong>3. Abra o envelope</strong><br><span class="mute">Depois do sorteio, o mesmo link mostra quem você tirou e a dica da pessoa.</span></div>
+    </div>
+  </div>
+</main>
+<footer>Feito com carinho para a família Costa 🎄</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = d => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${dd}/${m}/${y}`; };
+
+let token = new URLSearchParams(location.search).get('t');
+try {
+  if (token) localStorage.setItem('as-token', token);
+  else token = localStorage.getItem('as-token');
+} catch (e) {}
+
+let myName = null;
+
+async function loadPublic() {
+  try {
+    const r = await fetch('/api/public');
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erro);
+    const ev = j.evento;
+    $('title').textContent = ev.nome;
+    document.title = ev.nome;
+    const chips = [];
+    if (ev.data) chips.push(fmtDate(ev.data));
+    if (ev.inicio) chips.push('Início ' + ev.inicio);
+    if (ev.troca) chips.push('Troca de presentes ' + ev.troca);
+    if (ev.local) chips.push(ev.local);
+    if (ev.valor) chips.push('Valor ' + ev.valor);
+    $('chips').innerHTML = chips.map(c => `<span>${esc(c)}</span>`).join('');
+    const n = ev.participantes.filter(p => j.dicas[p]).length;
+    $('wallSub').textContent = `${n} de ${ev.participantes.length} pessoas já deixaram dica. ${j.sorteado ? 'O sorteio já foi feito.' : 'O sorteio ainda não aconteceu.'}`;
+    $('wall').innerHTML = ev.participantes.map(p =>
+      `<li class="${p === myName ? 'you' : ''}"><b>${esc(p)}</b>${j.dicas[p] ? esc(j.dicas[p]) : '<span class="none">Ainda sem dica</span>'}</li>`).join('');
+  } catch (e) {
+    $('wallSub').textContent = 'Não consegui carregar o mural agora. Tente de novo em instantes.';
+  }
+}
+
+async function loadMe() {
+  if (!token) return;
+  try {
+    const r = await fetch('/api/me?t=' + encodeURIComponent(token));
+    const j = await r.json();
+    if (!r.ok) { try { localStorage.removeItem('as-token'); } catch (e) {} return; }
+    myName = j.nome;
+    $('art').classList.add('hide');
+    $('me').classList.remove('hide');
+    $('hello').textContent = `Olá, ${j.nome}!`;
+    $('mine').value = j.minhaDica;
+    if (j.sorteado) {
+      $('drawn').classList.remove('hide');
+      $('who').textContent = j.tirou;
+      $('whoTip').textContent = j.dicaDeQuemTirei ? `Dica de ${j.tirou}: ${j.dicaDeQuemTirei}` : `${j.tirou} ainda não deixou dica. Volte aqui mais perto do dia.`;
+    } else {
+      $('wait').classList.remove('hide');
+    }
+  } catch (e) {}
+}
+
+$('env').addEventListener('click', () => {
+  $('env').classList.add('open');
+  $('tap').textContent = 'Shhh, é segredo!';
+  $('whoTip').classList.remove('hide');
+});
+
+$('mineForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('saveBtn').disabled = true; $('saved').textContent = '';
+  try {
+    const r = await fetch('/api/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: token, dica: $('mine').value }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erro);
+    $('saved').textContent = 'Dica salva!';
+    loadPublic();
+  } catch (err) {
+    $('saved').textContent = 'Não deu para salvar. Tente de novo.';
+  }
+  $('saveBtn').disabled = false;
+});
+
+loadMe().then(loadPublic);
+}
+</script>
+</body>
+</html>
